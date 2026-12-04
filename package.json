@@ -1,0 +1,1 @@
+{"name":"graphql-bff","version":"1.0.0","type":"module","scripts":{"start":"node server.js","test":"node --test test/bff.test.js"},"license":"MIT","author":"Rajkumar Gupta"}

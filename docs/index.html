@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GraphQL BFF</title>
+<style>body{background:#0a192f;color:#ccd6f6;font:14px/1.5 monospace;max-width:1050px;margin:24px auto;padding:0 16px}a{color:#64ffda}input,select,button,textarea{font:inherit;background:#112240;color:#ccd6f6;border:1px solid #233554;border-radius:4px;padding:5px}button{color:#64ffda;border-color:#64ffda;cursor:pointer}small{color:#8892b0}.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}textarea{width:100%;box-sizing:border-box;height:210px}pre{background:#112240;padding:8px;border-radius:6px;overflow:auto;max-height:320px;margin:0}.err{color:#ff6b6b}.big{font-size:20px;color:#64ffda}@media(max-width:800px){.g{grid-template-columns:1fr}}</style>
+<a href="https://princ09.github.io/projects.html">&larr; Projects</a> · <a href="https://github.com/princ09/graphql-bff">Code</a>
+<h1>GraphQL BFF</h1>
+<p>A backend-for-frontend that exposes one GraphQL endpoint over three fake services (users, orders, products). A hand-written parser and executor, DataLoader batching, persisted queries by SHA-256 hash and a response cache. Turn the loader off to see the N+1 problem: the same query makes many more backend calls.</p>
+<p>Engine: <select id="mode"><option value="local">In-browser</option><option value="live">Live API (Render free, first call ~50 s)</option></select> <small id="st"></small> <span class="err" id="err"></span></p>
+<p>Preset: <select id="pre"><option value="0">Users, orders, items, products (deep)</option><option value="1">One user with total (variables)</option><option value="2">Unknown field (partial result)</option><option value="3">Too deep / bad syntax</option></select>
+ <label><input type="checkbox" id="loader" checked> DataLoader batching</label> <label><input type="checkbox" id="pq"> persisted query (send hash only)</label> cache TTL ms <input id="ttl" value="5000" size="5"> <button id="run">Run</button></p>
+<div class="g"><div><b>Query</b><textarea id="query"></textarea><b>Variables</b> <input id="vars" size="30" value="{&quot;id&quot;: 3}"></div>
+<div><b>Result</b> <small id="meta"></small><pre id="out"></pre></div></div>
+<h3>Gateway stats</h3><p><span class="big" id="calls"></span><br><small id="stats"></small></p>
+<script type="module">
+import {Gateway,sha256} from './engine.js';
+const API='__API__',$=id=>document.getElementById(id);
+const gw=new Gateway({ttlMs:5000});
+const presets=['{\n  users(limit: 10) {\n    name\n    orders {\n      id\n      items { qty product { name price } }\n    }\n  }\n}','query($id: Int) {\n  user(id: $id) {\n    name\n    email\n    orders { id total }\n  }\n}','{\n  user(id: 1) {\n    name\n    shoeSize\n  }\n}','{ users(limit:1){ orders { items { product { id } } } } '];
+const setPre=()=>$('query').value=presets[+$('pre').value];$('pre').onchange=setPre;setPre();
+const live=()=>$('mode').value==='live';
+const J=async(p,body,h={})=>{$('st').textContent='working...';try{const r=await fetch(API+p,{method:body?'POST':'GET',headers:{'content-type':'application/json',...h},body:body&&JSON.stringify(body)});$('st').textContent='';return await r.json()}catch(e){$('st').textContent='';throw e}};
+let vars={};
+async function send(payload,loader){return live()?J('/graphql',payload,loader?{}:{'x-loader':'off'}):gw.handle({...payload,loader})}
+async function run(){$('err').textContent='';let v={};try{v=JSON.parse($('vars').value||'{}')}catch{$('err').textContent='variables must be JSON';return}
+ const query=$('query').value,loader=$('loader').checked;
+ try{
+  if(live())await J('/admin',{ttlMs:+$('ttl').value});else gw.ttlMs=+$('ttl').value;
+  let res,note='';
+  if($('pq').checked){const hash=await sha256(query);const ext={persistedQuery:{version:1,sha256Hash:hash}};
+   res=await send({variables:v,extensions:ext},loader);note='hash only';
+   if(res.errors?.[0]?.message==='PersistedQueryNotFound'){res=await send({query,variables:v,extensions:ext},loader);note='hash not known: sent full query once and registered it; run again to send only the hash'}}
+  else res=await send({query,variables:v},loader);
+  const x=res.extensions||{};$('meta').textContent=[note,x.cache&&'cache '+x.cache].filter(Boolean).join(' · ');
+  $('out').textContent=JSON.stringify(res,null,1);
+  if(x.backendCalls)$('calls').textContent=`backend calls for this request: users ${x.backendCalls.users}, orders ${x.backendCalls.orders}, products ${x.backendCalls.products} (total ${x.backendCalls.users+x.backendCalls.orders+x.backendCalls.products})`;else if(x.cache==='hit')$('calls').textContent='served from cache: 0 backend calls';
+  const s=live()?await J('/stats'):{...gw.stats,persisted:gw.persisted.size,cached:gw.cache.size};
+  $('stats').textContent=`requests ${s.requests} · cache hits ${s.cacheHits} · persisted hits ${s.persistedHits} · persisted misses ${s.persistedMisses} · errors ${s.errors}`;
+ }catch(e){$('err').textContent=e.message}}
+$('run').onclick=run;
+</script></html>
