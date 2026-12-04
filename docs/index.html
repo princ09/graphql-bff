@@ -11,7 +11,7 @@
 <h3>Gateway stats</h3><p><span class="big" id="calls"></span><br><small id="stats"></small></p>
 <script type="module">
 import {Gateway,sha256} from './engine.js';
-const API='__API__',$=id=>document.getElementById(id);
+const API='https://graphql-bff-83rw.onrender.com',$=id=>document.getElementById(id);
 const gw=new Gateway({ttlMs:5000});
 const presets=['{\n  users(limit: 10) {\n    name\n    orders {\n      id\n      items { qty product { name price } }\n    }\n  }\n}','query($id: Int) {\n  user(id: $id) {\n    name\n    email\n    orders { id total }\n  }\n}','{\n  user(id: 1) {\n    name\n    shoeSize\n  }\n}','{ users(limit:1){ orders { items { product { id } } } } '];
 const setPre=()=>$('query').value=presets[+$('pre').value];$('pre').onchange=setPre;setPre();

@@ -3,7 +3,7 @@
 A backend-for-frontend: one GraphQL endpoint in front of several services, with a hand-written parser and executor (no GraphQL library). Node backend plus a static admin UI.
 
 - **Live demo:** https://princ09.github.io/graphql-bff/ (pick "Live API" to use the Render backend)
-- **API:** __API__/health
+- **API:** https://graphql-bff-83rw.onrender.com/health
 
 ## What it does
 - **Parser and executor** for queries: fields, aliases, arguments, variables, nested selections, `__typename`. Unknown fields give a partial result with an error and a path instead of failing the whole request.
